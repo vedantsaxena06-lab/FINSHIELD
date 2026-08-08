@@ -1,0 +1,157 @@
+import { useState, useEffect } from "react";
+
+const EXAMPLES = [
+  "Guaranteed 30% monthly returns, DM now, limited slots left!",
+  "https://example-crypto-airdrop.com/rbi-approved-token",
+  "Zerodha SEBI registered advisory on Nifty options this week"
+];
+
+export default function Scanner({ onAnalysisComplete }) {
+  const [value, setValue] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  async function handleSubmit(e) {
+    e.preventDefault();
+    if (!value.trim() || loading) return;
+
+    setLoading(true);
+    setError("");
+
+    try {
+      const res = await fetch("/api/analyze", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ input: value.trim() })
+      });
+
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        throw new Error(body.error || "Analysis failed. Please try again.");
+      }
+
+      const data = await res.json();
+      onAnalysisComplete(data);
+    } catch (err) {
+      setError(err.message || "Something went wrong reaching FinShield's servers.");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <div className="max-w-2xl mx-auto">
+      <form onSubmit={handleSubmit} className="relative">
+        <div
+          className={`flex items-center gap-2 rounded-2xl border bg-hull/80 backdrop-blur px-3 py-2.5 sm:px-4 sm:py-3 transition-shadow ${
+            loading ? "border-signal/60 shadow-glow" : "border-seam focus-within:border-signal/60 focus-within:shadow-glow"
+          }`}
+        >
+          <SearchIcon className="w-5 h-5 text-mist shrink-0" />
+          <input
+            type="text"
+            value={value}
+            onChange={(e) => setValue(e.target.value)}
+            placeholder="Paste a URL, message, or investment claim…"
+            disabled={loading}
+            className="flex-1 bg-transparent outline-none text-sm sm:text-base text-chalk placeholder:text-mist/60 disabled:opacity-60"
+            aria-label="URL or claim to verify"
+          />
+          <button
+            type="submit"
+            disabled={loading || !value.trim()}
+            className="shrink-0 rounded-xl bg-signal text-abyss font-display font-semibold text-sm px-4 sm:px-5 py-2 transition-all hover:brightness-110 disabled:opacity-40 disabled:cursor-not-allowed"
+          >
+            {loading ? "Scanning…" : "Verify"}
+          </button>
+        </div>
+      </form>
+
+      {loading && <ProcessingState />}
+
+      {error && (
+        <p className="mt-3 text-sm text-alert font-medium" role="alert">
+          {error}
+        </p>
+      )}
+
+      {!loading && !error && (
+        <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+          <span className="text-[11px] text-mist/70 font-mono uppercase tracking-wide">Try:</span>
+          {EXAMPLES.map((ex) => (
+            <button
+              key={ex}
+              type="button"
+              onClick={() => setValue(ex)}
+              className="text-[11px] font-mono text-mist hover:text-signal border border-seam hover:border-signal/50 rounded-full px-2.5 py-1 transition-colors truncate max-w-[220px]"
+              title={ex}
+            >
+              {ex.length > 38 ? ex.slice(0, 38) + "…" : ex}
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ProcessingState() {
+  const stages = [
+    "Extracting content…",
+    "Scoring FOMO triggers…",
+    "Detecting financial claims…",
+    "Cross-referencing RBI / SEBI…",
+    "Computing risk verdict…"
+  ];
+  const [stageIndex] = useCyclingStage(stages);
+
+  return (
+    <div className="mt-6 flex flex-col items-center gap-4" role="status" aria-live="polite">
+      <div className="relative w-20 h-20">
+        <div className="absolute inset-0 rounded-full border-2 border-seam" />
+        <div className="absolute inset-0 rounded-full border-2 border-t-signal border-r-transparent border-b-transparent border-l-transparent animate-sweep" />
+        <div className="absolute inset-3 rounded-full bg-signal/10 animate-pulseRing" />
+        <div className="absolute inset-0 flex items-center justify-center">
+          <ShieldPulseIcon className="w-7 h-7 text-signal" />
+        </div>
+      </div>
+      <p className="text-xs font-mono text-mist tracking-wide">{stages[stageIndex]}</p>
+    </div>
+  );
+}
+
+// Cycles through stage labels purely for perceived-progress UX while the
+// single backend request is in flight (the request itself is not chunked).
+function useCyclingStage(stages) {
+  const [index, setIndex] = useState(0);
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setIndex((i) => (i + 1) % stages.length);
+    }, 900);
+    return () => clearInterval(interval);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  return [index];
+}
+
+function SearchIcon({ className }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} xmlns="http://www.w3.org/2000/svg">
+      <circle cx="11" cy="11" r="7" stroke="currentColor" strokeWidth="1.7" />
+      <path d="m20 20-3.5-3.5" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+    </svg>
+  );
+}
+
+function ShieldPulseIcon({ className }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="none" className={className} xmlns="http://www.w3.org/2000/svg">
+      <path
+        d="M12 2.5 4 5.5v6c0 5 3.4 8.7 8 10 4.6-1.3 8-5 8-10v-6L12 2.5Z"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
